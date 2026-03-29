@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}History — PostGen{% endblock %}
+{% block page_title %}Post History{% endblock %}
+{% block page_subtitle %}All your generated posts{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card p-4 mb-6">
+    <form method="GET" action="/history" class="flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-medium text-surface-500 mb-1">Search</label>
+            <input type="text" name="search" value="{{ search }}" class="input-field text-sm py-2" placeholder="Search posts...">
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-surface-500 mb-1">Pillar</label>
+            <select name="pillar" class="input-field text-sm py-2">
+                <option value="">All Pillars</option>
+                {% for p in pillars %}
+                <option value="{{ p }}" {% if pillar == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-surface-500 mb-1">Status</label>
+            <select name="status" class="input-field text-sm py-2">
+                <option value="">All Status</option>
+                <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+                <option value="posted" {% if status == 'posted' %}selected{% endif %}>Posted</option>
+                <option value="reviewed" {% if status == 'reviewed' %}selected{% endif %}>Reviewed</option>
+            </select>
+        </div>
+        <button type="submit" class="btn-primary text-sm py-2">Filter</button>
+        {% if search or pillar or status %}
+        <a href="/history" class="btn-ghost text-sm py-2">Clear</a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Posts List -->
+{% if posts %}
+<div class="space-y-3">
+    {% for post in posts %}
+    <div class="card p-5" x-data="{ expanded: false }">
+        <div class="flex items-start justify-between gap-4">
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-2 flex-wrap">
+                    <span class="badge {% if post.slot == 'morning' %}badge-orange{% else %}badge-purple{% endif %}">{{ post.slot }}</span>
+                    <span class="badge {% if post.status == 'reviewed' %}badge-green{% elif post.status == 'posted' %}badge-blue{% else %}badge-gray{% endif %}">{{ post.status }}</span>
+                    {% if post.template_used %}
+                    <span class="badge-gray">{{ post.template_used }}</span>
+                    {% endif %}
+                    {% if post.topic_pillar %}
+                    <span class="badge {% if 'AI' in post.topic_pillar %}badge-blue{% elif 'Entrepreneurship' in post.topic_pillar %}badge-green{% elif 'Productivity' in post.topic_pillar %}badge-orange{% else %}badge-purple{% endif %}">
+                        {{ post.topic_pillar }}
+                    </span>
+                    {% endif %}
+                </div>
+                {% if post.topic %}
+                <div class="text-sm font-semibold text-surface-800 mb-1">{{ post.topic }}</div>
+                {% endif %}
+                <div class="text-sm text-surface-600"
+                     :class="expanded ? 'whitespace-pre-line' : 'line-clamp-2'"
+                     x-text="expanded ? `{{ post.content|replace('`', '\\`')|replace('\n', '\\n') }}` : `{{ post.content[:150]|replace('`', '\\`') }}...`">
+                </div>
+                <button @click="expanded = !expanded" class="text-xs text-brand-600 mt-1 hover:text-brand-700"
+                        x-text="expanded ? 'Show less' : 'Show more'"></button>
+
+                <!-- Feedback info if reviewed -->
+                {% if post.feedback %}
+                <div class="flex items-center gap-4 mt-2 text-xs text-surface-400">
+                    <span>{{ post.feedback.likes }} likes</span>
+                    <span>{{ post.feedback.comments }} comments</span>
+                    <span>{{ post.feedback.shares }} shares</span>
+                    <span class="text-amber-400">{% for _ in range(post.feedback.rating) %}★{% endfor %}</span>
+                </div>
+                {% endif %}
+            </div>
+            <div class="text-right text-xs text-surface-400 whitespace-nowrap">
+                <div>{{ post.created_at[:10] }}</div>
+                <div class="mt-1">{{ post.char_count }} chars</div>
+                <button onclick="copyToClipboard(`{{ post.content|replace('`', '\\`')|replace('\n', '\\n') }}`)"
+                        class="btn-ghost text-xs mt-2 py-1 px-2">Copy</button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% set total_pages = (total / per_page)|round(0, 'ceil')|int %}
+{% if total_pages > 1 %}
+<div class="flex justify-center gap-2 mt-6">
+    {% if page > 1 %}
+    <a href="/history?page={{ page - 1 }}&search={{ search }}&pillar={{ pillar }}&status={{ status }}" class="btn-ghost text-sm">Previous</a>
+    {% endif %}
+    <span class="px-4 py-2 text-sm text-surface-500">Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <a href="/history?page={{ page + 1 }}&search={{ search }}&pillar={{ pillar }}&status={{ status }}" class="btn-ghost text-sm">Next</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="text-center py-16">
+    <div class="w-20 h-20 bg-surface-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <svg class="w-10 h-10 text-surface-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+    </div>
+    <h3 class="text-lg font-semibold text-surface-600 mb-1">No posts yet</h3>
+    <p class="text-surface-400">Generate your first posts to see them here.</p>
+</div>
+{% endif %}
+{% endblock %}

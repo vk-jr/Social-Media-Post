@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Settings — PostGen{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block page_subtitle %}Configure your post generator{% endblock %}
+
+{% block content %}
+<form method="POST" action="/settings" class="max-w-2xl space-y-6">
+
+    <!-- Generation Method -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-1">Generation Method</h3>
+        <p class="text-sm text-surface-400 mb-4">Choose how posts are generated</p>
+        <div class="space-y-3">
+            <label class="flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors
+                          {% if generation_method == 'agent_sdk' %}border-brand-400 bg-brand-50{% else %}border-surface-200 hover:border-surface-300{% endif %}">
+                <input type="radio" name="generation_method" value="agent_sdk"
+                       {% if generation_method == 'agent_sdk' %}checked{% endif %}
+                       class="mt-1 accent-brand-600">
+                <div>
+                    <div class="font-semibold text-surface-900">Claude Subscription (Recommended)</div>
+                    <div class="text-sm text-surface-500 mt-0.5">
+                        Uses your Claude Pro/Max subscription via Agent SDK. No API key needed.
+                        Make sure Claude Code CLI is installed and you're logged in.
+                    </div>
+                </div>
+            </label>
+            <label class="flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors
+                          {% if generation_method == 'api' %}border-brand-400 bg-brand-50{% else %}border-surface-200 hover:border-surface-300{% endif %}">
+                <input type="radio" name="generation_method" value="api"
+                       {% if generation_method == 'api' %}checked{% endif %}
+                       class="mt-1 accent-brand-600">
+                <div>
+                    <div class="font-semibold text-surface-900">Claude API (Pay-per-use)</div>
+                    <div class="text-sm text-surface-500 mt-0.5">
+                        Uses the Anthropic API with an API key. Requires credits on console.anthropic.com.
+                    </div>
+                </div>
+            </label>
+        </div>
+    </div>
+
+    <!-- API Key (only shown when API method selected) -->
+    <div class="card p-6" x-data="{ method: '{{ generation_method }}' }"
+         x-show="document.querySelector('input[name=generation_method]:checked')?.value === 'api'"
+         x-init="$watch('method', () => {}); document.querySelectorAll('input[name=generation_method]').forEach(r => r.addEventListener('change', e => method = e.target.value))">
+        <h3 class="font-bold text-surface-900 mb-1">Claude API Key</h3>
+        <p class="text-sm text-surface-400 mb-4">Required when using API method. Get your key from console.anthropic.com</p>
+        <div x-data="{ show: false }">
+            <div class="relative">
+                <input :type="show ? 'text' : 'password'" name="api_key" value="{{ api_key }}"
+                       class="input-field pr-20" placeholder="sk-ant-...">
+                <button type="button" @click="show = !show"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-surface-400 hover:text-surface-600"
+                        x-text="show ? 'Hide' : 'Show'"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subscription Status Info -->
+    <div class="card p-6 bg-gradient-to-r from-brand-50 to-indigo-50 border-brand-200">
+        <div class="flex items-start gap-3">
+            <div class="w-10 h-10 bg-brand-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div>
+                <h4 class="font-semibold text-brand-900">Using Claude Subscription</h4>
+                <p class="text-sm text-brand-700 mt-1">
+                    Your PostGen app uses the Claude Agent SDK to generate posts through your Claude Pro/Max subscription.
+                    No separate API credits needed. Make sure:
+                </p>
+                <ul class="text-sm text-brand-700 mt-2 space-y-1 list-disc list-inside">
+                    <li>Claude Code CLI is installed (<code class="bg-brand-100 px-1 rounded">pip install claude-agent-sdk</code>)</li>
+                    <li>You're logged in to your Claude account</li>
+                    <li>You have an active Pro or Max subscription</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tracked Creators -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-1">Tracked Creators</h3>
+        <p class="text-sm text-surface-400 mb-4">LinkedIn creators to monitor for trending topics (JSON format)</p>
+        <textarea name="creators" class="input-field h-32 font-mono text-sm" placeholder='[{"name": "Creator Name", "url": "linkedin-url"}]'>{{ creators }}</textarea>
+    </div>
+
+    <!-- News Feeds -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-1">News RSS Feeds</h3>
+        <p class="text-sm text-surface-400 mb-4">RSS feeds to scrape for trending topics (JSON format)</p>
+        <textarea name="feeds" class="input-field h-32 font-mono text-sm" placeholder='[{"name": "Feed Name", "url": "rss-feed-url"}]'>{{ feeds }}</textarea>
+    </div>
+
+    <!-- Save Button -->
+    <div class="flex justify-end">
+        <button type="submit" class="btn-primary">Save Settings</button>
+    </div>
+</form>
+{% endblock %}

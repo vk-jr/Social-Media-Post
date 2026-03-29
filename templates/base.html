@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LinkedIn Post Generator{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/custom.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe',
+                            300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6',
+                            600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a5f'
+                        },
+                        surface: {
+                            50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0',
+                            300: '#cbd5e1', 400: '#94a3b8', 500: '#64748b',
+                            600: '#475569', 700: '#334155', 800: '#1e293b', 900: '#0f172a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .sidebar-link { @apply flex items-center gap-3 px-4 py-3 rounded-xl text-surface-500 hover:text-brand-600 hover:bg-brand-50 transition-all duration-200; }
+        .sidebar-link.active { @apply text-brand-700 bg-brand-50 font-semibold shadow-sm; }
+        .card { @apply bg-white rounded-2xl border border-surface-200 shadow-sm hover:shadow-md transition-shadow duration-200; }
+        .btn-primary { @apply px-5 py-2.5 bg-brand-600 text-white rounded-xl font-medium hover:bg-brand-700 active:bg-brand-800 transition-all duration-200 shadow-sm hover:shadow-md; }
+        .btn-secondary { @apply px-5 py-2.5 bg-surface-100 text-surface-700 rounded-xl font-medium hover:bg-surface-200 active:bg-surface-300 transition-all duration-200; }
+        .btn-ghost { @apply px-4 py-2 text-surface-500 rounded-xl font-medium hover:bg-surface-100 hover:text-surface-700 transition-all duration-200; }
+        .input-field { @apply w-full px-4 py-3 bg-surface-50 border border-surface-200 rounded-xl text-surface-800 placeholder-surface-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all duration-200; }
+        .badge { @apply inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium; }
+        .badge-blue { @apply badge bg-blue-50 text-blue-700; }
+        .badge-green { @apply badge bg-emerald-50 text-emerald-700; }
+        .badge-orange { @apply badge bg-orange-50 text-orange-700; }
+        .badge-purple { @apply badge bg-purple-50 text-purple-700; }
+        .badge-gray { @apply badge bg-surface-100 text-surface-600; }
+        .stat-card { @apply card p-5 flex flex-col gap-1; }
+        .pillar-ai { @apply bg-blue-50 text-blue-700 border-blue-200; }
+        .pillar-entrepreneurship { @apply bg-emerald-50 text-emerald-700 border-emerald-200; }
+        .pillar-productivity { @apply bg-orange-50 text-orange-700 border-orange-200; }
+        .pillar-trends { @apply bg-purple-50 text-purple-700 border-purple-200; }
+        .toast { @apply fixed bottom-6 right-6 px-6 py-3 rounded-xl shadow-lg text-white font-medium z-50 transition-all duration-300; }
+        .toast-success { @apply toast bg-emerald-500; }
+        .toast-error { @apply toast bg-red-500; }
+        textarea::-webkit-scrollbar { width: 6px; }
+        textarea::-webkit-scrollbar-track { background: transparent; }
+        textarea::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="h-full bg-surface-50 font-sans antialiased" x-data="{ sidebarOpen: true }">
+    <div class="flex h-full">
+        <!-- Sidebar -->
+        <aside class="w-72 bg-white border-r border-surface-200 flex flex-col fixed h-full z-30 shadow-sm"
+               :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+               style="transition: transform 0.3s ease">
+
+            <!-- Logo -->
+            <div class="p-6 border-b border-surface-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-brand-500 to-brand-700 rounded-xl flex items-center justify-center shadow-md">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-surface-900">PostGen</h1>
+                        <p class="text-xs text-surface-400">LinkedIn Growth Engine</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+                <a href="/" class="sidebar-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    Dashboard
+                </a>
+                <a href="/generate" class="sidebar-link {% if request.endpoint == 'generate_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                    </svg>
+                    Generate Posts
+                </a>
+                <a href="/trending" class="sidebar-link {% if request.endpoint == 'trending_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                    </svg>
+                    Trending
+                </a>
+                <a href="/calendar" class="sidebar-link {% if request.endpoint == 'calendar_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    Calendar
+                </a>
+                <a href="/analytics" class="sidebar-link {% if request.endpoint == 'analytics_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    Analytics
+                </a>
+                <a href="/feedback" class="sidebar-link {% if request.endpoint == 'feedback_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                    </svg>
+                    Feedback
+                </a>
+                <a href="/history" class="sidebar-link {% if request.endpoint == 'history_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    History
+                </a>
+                <a href="/documents" class="sidebar-link {% if request.endpoint == 'documents_page' %}active{% endif %}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                    Documents
+                </a>
+
+                <div class="pt-4 mt-4 border-t border-surface-100">
+                    <a href="/settings" class="sidebar-link {% if request.endpoint == 'settings_page' %}active{% endif %}">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        Settings
+                    </a>
+                </div>
+            </nav>
+
+            <!-- Footer -->
+            <div class="p-4 border-t border-surface-100">
+                <div class="text-xs text-surface-400 text-center">PostGen v1.0 &middot; Powered by Claude</div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 ml-72 min-h-screen">
+            <!-- Top Bar -->
+            <header class="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-surface-100 px-8 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-bold text-surface-900">{% block page_title %}Dashboard{% endblock %}</h2>
+                        <p class="text-sm text-surface-400 mt-0.5">{% block page_subtitle %}{% endblock %}</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        {% block header_actions %}{% endblock %}
+                    </div>
+                </div>
+            </header>
+
+            <!-- Page Content -->
+            <div class="p-8">
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="mb-6 px-5 py-3 rounded-xl {% if category == 'success' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif category == 'error' %}bg-red-50 text-red-700 border border-red-200{% else %}bg-blue-50 text-blue-700 border border-blue-200{% endif %}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" x-data="{ toasts: [] }" class="fixed bottom-6 right-6 z-50 space-y-2">
+        <template x-for="(toast, index) in toasts" :key="index">
+            <div :class="toast.type === 'success' ? 'bg-emerald-500' : 'bg-red-500'"
+                 class="px-6 py-3 rounded-xl shadow-lg text-white font-medium transition-all duration-300"
+                 x-text="toast.message"
+                 x-init="setTimeout(() => toasts.splice(index, 1), 3000)">
+            </div>
+        </template>
+    </div>
+
+    <script>
+        function showToast(message, type = 'success') {
+            const container = document.querySelector('#toast-container');
+            const toastData = container.__x.$data;
+            toastData.toasts.push({ message, type });
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copied to clipboard!');
+            });
+        }
+
+        async function apiCall(url, method = 'POST', data = null) {
+            const options = {
+                method,
+                headers: { 'Content-Type': 'application/json' }
+            };
+            if (data) options.body = JSON.stringify(data);
+            const res = await fetch(url, options);
+            return res.json();
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

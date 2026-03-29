@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — PostGen{% endblock %}
+{% block page_title %}Good day, Rahul{% endblock %}
+{% block page_subtitle %}{{ today }}{% endblock %}
+
+{% block header_actions %}
+<a href="/generate" class="btn-primary flex items-center gap-2">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+    </svg>
+    Generate Today's Posts
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Stats Row -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
+    <div class="stat-card">
+        <div class="flex items-center gap-2 text-surface-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span class="text-sm font-medium">Posting Streak</span>
+        </div>
+        <div class="text-3xl font-bold text-surface-900">{{ streak }} <span class="text-lg text-surface-400">days</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="flex items-center gap-2 text-surface-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span class="text-sm font-medium">This Week</span>
+        </div>
+        <div class="text-3xl font-bold text-surface-900">{{ weekly_count }} <span class="text-lg text-surface-400">posts</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="flex items-center gap-2 text-surface-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+            </svg>
+            <span class="text-sm font-medium">Avg Engagement</span>
+        </div>
+        <div class="text-3xl font-bold text-surface-900">{{ avg_engagement }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="flex items-center gap-2 text-surface-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+            </svg>
+            <span class="text-sm font-medium">Best Post</span>
+        </div>
+        {% if best_post %}
+        <div class="text-sm font-semibold text-surface-700 truncate">{{ best_post.topic or 'N/A' }}</div>
+        <div class="text-xs text-surface-400">{{ best_post.engagement }} engagement score</div>
+        {% else %}
+        <div class="text-sm text-surface-400">No data yet</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Today's Posts -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Morning Post -->
+    <div class="card p-6" x-data="{ expanded: false }">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center">
+                    <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="font-bold text-surface-900">Morning Post</h3>
+                    <p class="text-xs text-surface-400">Thought Leadership &middot; 7:30-8:30 AM</p>
+                </div>
+            </div>
+            {% if morning_posts %}
+                {% set mp = morning_posts[0] %}
+                <span class="badge {% if mp.status == 'posted' %}badge-green{% elif mp.status == 'reviewed' %}badge-blue{% else %}badge-gray{% endif %}">
+                    {{ mp.status|capitalize }}
+                </span>
+            {% endif %}
+        </div>
+        {% if morning_posts %}
+            {% set mp = morning_posts[0] %}
+            <div class="bg-surface-50 rounded-xl p-4 mb-4 text-sm text-surface-700 leading-relaxed whitespace-pre-line"
+                 :class="expanded ? '' : 'max-h-40 overflow-hidden relative'">
+                {{ mp.content }}
+                <div x-show="!expanded" class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-surface-50 to-transparent"></div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button @click="expanded = !expanded" class="btn-ghost text-sm" x-text="expanded ? 'Show less' : 'Read more'">Read more</button>
+                <button onclick="copyToClipboard(`{{ mp.content|replace('`', '\\`')|replace('\n', '\\n') }}`)" class="btn-ghost text-sm">Copy</button>
+                {% if mp.status == 'draft' %}
+                <button onclick="apiCall('/api/post/{{ mp.id }}/status', 'POST', {status: 'posted'}).then(() => location.reload())" class="btn-primary text-sm">Mark as Posted</button>
+                {% endif %}
+            </div>
+            {% if mp.hashtags %}
+            <div class="mt-3 flex gap-2">
+                {% for tag in mp.hashtags|fromjson if mp.hashtags != '[]' %}
+                <span class="badge-blue">#{{ tag }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% else %}
+            <div class="text-center py-8">
+                <p class="text-surface-400 mb-3">No morning post generated yet</p>
+                <a href="/generate" class="btn-primary text-sm">Generate Now</a>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Evening Post -->
+    <div class="card p-6" x-data="{ expanded: false }">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center">
+                    <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="font-bold text-surface-900">Evening Post</h3>
+                    <p class="text-xs text-surface-400">Engagement &middot; 5:00-6:30 PM</p>
+                </div>
+            </div>
+            {% if evening_posts %}
+                {% set ep = evening_posts[0] %}
+                <span class="badge {% if ep.status == 'posted' %}badge-green{% elif ep.status == 'reviewed' %}badge-blue{% else %}badge-gray{% endif %}">
+                    {{ ep.status|capitalize }}
+                </span>
+            {% endif %}
+        </div>
+        {% if evening_posts %}
+            {% set ep = evening_posts[0] %}
+            <div class="bg-surface-50 rounded-xl p-4 mb-4 text-sm text-surface-700 leading-relaxed whitespace-pre-line"
+                 :class="expanded ? '' : 'max-h-40 overflow-hidden relative'">
+                {{ ep.content }}
+                <div x-show="!expanded" class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-surface-50 to-transparent"></div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button @click="expanded = !expanded" class="btn-ghost text-sm" x-text="expanded ? 'Show less' : 'Read more'">Read more</button>
+                <button onclick="copyToClipboard(`{{ ep.content|replace('`', '\\`')|replace('\n', '\\n') }}`)" class="btn-ghost text-sm">Copy</button>
+                {% if ep.status == 'draft' %}
+                <button onclick="apiCall('/api/post/{{ ep.id }}/status', 'POST', {status: 'posted'}).then(() => location.reload())" class="btn-primary text-sm">Mark as Posted</button>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="text-center py-8">
+                <p class="text-surface-400 mb-3">No evening post generated yet</p>
+                <a href="/generate" class="btn-primary text-sm">Generate Now</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Trending Section -->
+{% if trending %}
+<div class="card p-6">
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-surface-900 flex items-center gap-2">
+            <svg class="w-5 h-5 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+            </svg>
+            Trending Now
+        </h3>
+        <a href="/trending" class="btn-ghost text-sm">View all</a>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        {% for topic in trending[:5] %}
+        <a href="/generate?topic={{ topic.title|urlencode }}" class="block p-4 bg-surface-50 rounded-xl hover:bg-brand-50 transition-colors group">
+            <div class="text-xs text-surface-400 mb-1">{{ topic.source }}</div>
+            <div class="text-sm font-medium text-surface-700 group-hover:text-brand-700 line-clamp-2">{{ topic.title }}</div>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

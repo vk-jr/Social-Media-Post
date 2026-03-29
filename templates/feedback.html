@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Feedback — PostGen{% endblock %}
+{% block page_title %}Post Feedback{% endblock %}
+{% block page_subtitle %}Review your posted content and help the system learn{% endblock %}
+
+{% block content %}
+<!-- Pending Reviews -->
+<div class="mb-8">
+    <h3 class="text-lg font-bold text-surface-900 mb-4 flex items-center gap-2">
+        <div class="w-2 h-2 bg-amber-400 rounded-full animate-pulse"></div>
+        Awaiting Your Review ({{ posted_posts|length }})
+    </h3>
+
+    {% if posted_posts %}
+    <div class="space-y-4">
+        {% for post in posted_posts %}
+        <div class="card p-6" x-data="feedbackForm({{ post.id }})">
+            <div class="flex items-start gap-4">
+                <!-- Post Preview -->
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="badge {% if post.slot == 'morning' %}badge-orange{% else %}badge-purple{% endif %}">
+                            {{ post.slot|capitalize }}
+                        </span>
+                        <span class="badge-gray">{{ post.template_used or 'N/A' }}</span>
+                        <span class="text-xs text-surface-400">{{ post.posted_at[:10] if post.posted_at else 'Unknown date' }}</span>
+                    </div>
+                    <div class="text-sm text-surface-700 line-clamp-3 mb-4">{{ post.content[:200] }}...</div>
+
+                    <!-- Feedback Form -->
+                    <div x-show="!submitted" x-transition>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                            <div>
+                                <label class="block text-xs font-medium text-surface-500 mb-1">Likes</label>
+                                <input type="number" x-model.number="likes" min="0" class="input-field text-sm py-2" placeholder="0">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-surface-500 mb-1">Comments</label>
+                                <input type="number" x-model.number="comments" min="0" class="input-field text-sm py-2" placeholder="0">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-surface-500 mb-1">Shares</label>
+                                <input type="number" x-model.number="shares" min="0" class="input-field text-sm py-2" placeholder="0">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-surface-500 mb-1">Impressions</label>
+                                <input type="number" x-model.number="impressions" min="0" class="input-field text-sm py-2" placeholder="0">
+                            </div>
+                        </div>
+
+                        <!-- Star Rating -->
+                        <div class="mb-4">
+                            <label class="block text-xs font-medium text-surface-500 mb-2">How well did this post perform? (1-5)</label>
+                            <div class="flex gap-1">
+                                <template x-for="star in [1,2,3,4,5]" :key="star">
+                                    <button @click="rating = star"
+                                            :class="star <= rating ? 'text-amber-400' : 'text-surface-200'"
+                                            class="text-2xl transition-colors hover:scale-110">
+                                        <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+                                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                            <div>
+                                <label class="block text-xs font-medium text-surface-500 mb-1">What worked?</label>
+                                <textarea x-model="whatWorked" class="input-field text-sm py-2 h-20 resize-none"
+                                          placeholder="e.g., great hook, got DMs, strong comments..."></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-surface-500 mb-1">What didn't?</label>
+                                <textarea x-model="whatDidnt" class="input-field text-sm py-2 h-20 resize-none"
+                                          placeholder="e.g., too long, weak CTA, wrong audience..."></textarea>
+                            </div>
+                        </div>
+
+                        <button @click="submit()" class="btn-primary text-sm">
+                            Submit Feedback
+                        </button>
+                    </div>
+
+                    <!-- Submitted State -->
+                    <div x-show="submitted" x-cloak class="bg-emerald-50 text-emerald-700 px-4 py-3 rounded-xl text-sm">
+                        Feedback submitted! The system will use this to improve future posts.
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card p-8 text-center">
+        <div class="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
+            <svg class="w-8 h-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+        </div>
+        <h3 class="font-semibold text-surface-700 mb-1">All caught up!</h3>
+        <p class="text-sm text-surface-400">No posts waiting for feedback. Generate and post some content first.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Recent Feedback History -->
+{% if recent_feedback %}
+<div>
+    <h3 class="text-lg font-bold text-surface-900 mb-4">Recent Feedback</h3>
+    <div class="card overflow-hidden">
+        <table class="w-full text-sm">
+            <thead class="bg-surface-50">
+                <tr>
+                    <th class="text-left px-4 py-3 font-medium text-surface-500">Post</th>
+                    <th class="text-left px-4 py-3 font-medium text-surface-500">Slot</th>
+                    <th class="text-center px-4 py-3 font-medium text-surface-500">Likes</th>
+                    <th class="text-center px-4 py-3 font-medium text-surface-500">Comments</th>
+                    <th class="text-center px-4 py-3 font-medium text-surface-500">Shares</th>
+                    <th class="text-center px-4 py-3 font-medium text-surface-500">Rating</th>
+                    <th class="text-left px-4 py-3 font-medium text-surface-500">Date</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-100">
+                {% for fb in recent_feedback %}
+                <tr class="hover:bg-surface-50 transition-colors">
+                    <td class="px-4 py-3 max-w-[200px] truncate text-surface-700">{{ fb.topic or fb.content[:50] }}</td>
+                    <td class="px-4 py-3">
+                        <span class="badge {% if fb.slot == 'morning' %}badge-orange{% else %}badge-purple{% endif %}">{{ fb.slot }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-center text-surface-700">{{ fb.likes }}</td>
+                    <td class="px-4 py-3 text-center text-surface-700">{{ fb.comments }}</td>
+                    <td class="px-4 py-3 text-center text-surface-700">{{ fb.shares }}</td>
+                    <td class="px-4 py-3 text-center">
+                        <span class="text-amber-400">{% for _ in range(fb.rating) %}★{% endfor %}</span>
+                        <span class="text-surface-200">{% for _ in range(5 - fb.rating) %}★{% endfor %}</span>
+                    </td>
+                    <td class="px-4 py-3 text-surface-400">{{ fb.submitted_at[:10] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function feedbackForm(postId) {
+    return {
+        postId,
+        likes: 0,
+        comments: 0,
+        shares: 0,
+        impressions: 0,
+        rating: 3,
+        whatWorked: '',
+        whatDidnt: '',
+        submitted: false,
+
+        async submit() {
+            const res = await apiCall('/api/feedback', 'POST', {
+                post_id: this.postId,
+                likes: this.likes,
+                comments: this.comments,
+                shares: this.shares,
+                impressions: this.impressions,
+                rating: this.rating,
+                what_worked: this.whatWorked,
+                what_didnt: this.whatDidnt
+            });
+            if (res.success) {
+                this.submitted = true;
+                showToast('Feedback submitted! System is learning...');
+            } else {
+                showToast('Error submitting feedback', 'error');
+            }
+        }
+    };
+}
+</script>
+{% endblock %}

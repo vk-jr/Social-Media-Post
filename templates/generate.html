@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Posts — PostGen{% endblock %}
+{% block page_title %}Generate Posts{% endblock %}
+{% block page_subtitle %}Create today's LinkedIn content{% endblock %}
+
+{% block content %}
+<div x-data="generateApp()" x-init="init()">
+    <!-- Generation Form -->
+    <div class="card p-6 mb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Left: Inputs -->
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold text-surface-700 mb-2">Topic / Theme</label>
+                    <textarea x-model="topic" class="input-field h-24 resize-none"
+                              placeholder="e.g., Why most AI pilots fail before they even start..."></textarea>
+                </div>
+
+                <!-- Trending Suggestions -->
+                {% if trending %}
+                <div>
+                    <label class="block text-sm font-medium text-surface-500 mb-2">Quick pick from trending:</label>
+                    <div class="flex flex-wrap gap-2">
+                        {% for t in trending[:6] %}
+                        <button @click="topic = '{{ t.title|replace("'", "\\'") }}'"
+                                class="text-xs px-3 py-1.5 bg-surface-100 text-surface-600 rounded-lg hover:bg-brand-50 hover:text-brand-600 transition-colors truncate max-w-[200px]">
+                            {{ t.title|truncate(40) }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-surface-700 mb-2">Template</label>
+                        <select x-model="template" class="input-field">
+                            <option value="Surprise me">Surprise me</option>
+                            {% for t in templates %}
+                            <option value="{{ t }}">{{ t }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-surface-700 mb-2">Content Pillar</label>
+                        <select x-model="pillar" class="input-field">
+                            <option value="">Auto-detect</option>
+                            {% for p in pillars %}
+                            <option value="{{ p }}">{{ p }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-surface-700 mb-2">Mood / Energy</label>
+                    <div class="flex gap-2">
+                        <template x-for="m in moods" :key="m">
+                            <button @click="mood = m"
+                                    :class="mood === m ? 'bg-brand-100 text-brand-700 border-brand-300' : 'bg-surface-50 text-surface-500 border-surface-200'"
+                                    class="px-4 py-2 rounded-xl text-sm font-medium border transition-colors"
+                                    x-text="m">
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Spice & Generate -->
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold text-surface-700 mb-2">
+                        Spice Level: <span class="text-brand-600" x-text="spiceLabels[spiceLevel - 1]"></span>
+                    </label>
+                    <input type="range" x-model="spiceLevel" min="1" max="5" step="1"
+                           class="w-full h-2 bg-surface-200 rounded-lg appearance-none cursor-pointer accent-brand-600">
+                    <div class="flex justify-between text-xs text-surface-400 mt-1">
+                        <span>Safe</span>
+                        <span>Mild</span>
+                        <span>Balanced</span>
+                        <span>Spicy</span>
+                        <span>Controversial</span>
+                    </div>
+                </div>
+
+                <div class="bg-surface-50 rounded-xl p-5 space-y-3">
+                    <h4 class="text-sm font-semibold text-surface-700">Generation Settings</h4>
+                    <div class="text-xs text-surface-500 space-y-2">
+                        <div class="flex justify-between">
+                            <span>Morning post:</span>
+                            <span class="font-medium text-surface-700">1,300-1,800 chars</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Evening post:</span>
+                            <span class="font-medium text-surface-700">800-1,500 chars</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>CTA style:</span>
+                            <span class="font-medium text-surface-700">Soft (questions, DMs)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Hashtags:</span>
+                            <span class="font-medium text-surface-700">3 per post</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button @click="generate()"
+                        :disabled="loading || !topic.trim()"
+                        :class="loading ? 'opacity-50 cursor-not-allowed' : ''"
+                        class="btn-primary w-full py-4 text-lg flex items-center justify-center gap-3">
+                    <template x-if="loading">
+                        <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                    </template>
+                    <span x-text="loading ? 'Generating...' : 'Generate 2 Posts'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Message -->
+    <div x-show="error" x-cloak class="mb-6 px-5 py-3 rounded-xl bg-red-50 text-red-700 border border-red-200">
+        <span x-text="error"></span>
+    </div>
+
+    <!-- Generated Posts -->
+    <div x-show="posts.length > 0" x-cloak>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <template x-for="(post, index) in posts" :key="index">
+                <div class="card p-6" x-data="{ editing: false, editContent: post.content }">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            <div :class="post.slot === 'morning' ? 'bg-amber-50' : 'bg-indigo-50'" class="w-10 h-10 rounded-xl flex items-center justify-center">
+                                <template x-if="post.slot === 'morning'">
+                                    <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                                    </svg>
+                                </template>
+                                <template x-if="post.slot === 'evening'">
+                                    <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                                    </svg>
+                                </template>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-surface-900" x-text="post.slot === 'morning' ? 'Morning Post' : 'Evening Post'"></h3>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <span class="badge-blue text-xs" x-text="post.template_used"></span>
+                                    <span class="badge-gray text-xs" x-text="post.hook_type"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-sm text-surface-400">
+                            <span x-text="post.content.length"></span> chars
+                        </div>
+                    </div>
+
+                    <!-- View Mode -->
+                    <div x-show="!editing">
+                        <div class="bg-surface-50 rounded-xl p-4 mb-4 text-sm text-surface-700 leading-relaxed whitespace-pre-line"
+                             x-text="post.content"></div>
+
+                        <!-- Hashtags -->
+                        <div class="flex flex-wrap gap-2 mb-4" x-show="post.hashtags && post.hashtags.length > 0">
+                            <template x-for="tag in post.hashtags" :key="tag">
+                                <span class="badge-blue" x-text="'#' + tag"></span>
+                            </template>
+                        </div>
+
+                        <!-- Engagement Prediction -->
+                        <div x-show="post.engagement_prediction" class="bg-blue-50 rounded-xl p-3 mb-4 text-xs text-blue-700">
+                            <span class="font-semibold">Expected:</span> <span x-text="post.engagement_prediction"></span>
+                        </div>
+                    </div>
+
+                    <!-- Edit Mode -->
+                    <div x-show="editing">
+                        <textarea x-model="editContent" class="input-field h-48 resize-y mb-4 text-sm font-mono"></textarea>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button @click="copyToClipboard(editing ? editContent : post.content)"
+                                class="btn-secondary text-sm flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                            </svg>
+                            Copy
+                        </button>
+
+                        <template x-if="!editing">
+                            <button @click="editing = true; editContent = post.content" class="btn-ghost text-sm">Edit</button>
+                        </template>
+                        <template x-if="editing">
+                            <button @click="post.content = editContent; editing = false; saveEdit(post.id, editContent)" class="btn-primary text-sm">Save</button>
+                        </template>
+                        <template x-if="editing">
+                            <button @click="editing = false" class="btn-ghost text-sm">Cancel</button>
+                        </template>
+
+                        <button @click="markPosted(post.id, index)" class="btn-primary text-sm ml-auto">Mark as Posted</button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- Lead Magnet Generator -->
+    <div x-show="posts.length > 0" x-cloak class="mt-8">
+        <div class="card p-6">
+            <div class="flex items-start gap-4 mb-5">
+                <div class="w-12 h-12 bg-gradient-to-br from-brand-100 to-indigo-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <svg class="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="font-bold text-surface-900 text-lg">Create a Lead Magnet for this topic</h3>
+                    <p class="text-sm text-surface-500 mt-0.5">Generate a detailed PDF guide on this same topic. Send it to people who engage with your post.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+                <div>
+                    <label class="block text-sm font-semibold text-surface-700 mb-2">Target Audience</label>
+                    <input type="text" x-model="docAudience" class="input-field"
+                           placeholder="e.g., Startup founders, CTOs">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-surface-700 mb-2">
+                        Pages: <span class="text-brand-600" x-text="docPages"></span>
+                    </label>
+                    <input type="range" x-model="docPages" min="10" max="25" step="1"
+                           class="w-full h-2 bg-surface-200 rounded-lg appearance-none cursor-pointer accent-brand-600 mt-3">
+                    <div class="flex justify-between text-xs text-surface-400 mt-1">
+                        <span>10</span>
+                        <span>15</span>
+                        <span>20</span>
+                        <span>25</span>
+                    </div>
+                </div>
+                <div class="flex items-end">
+                    <button @click="generateDocument()"
+                            :disabled="docLoading"
+                            :class="docLoading ? 'opacity-50 cursor-not-allowed' : ''"
+                            class="btn-primary w-full py-3 flex items-center justify-center gap-2">
+                        <template x-if="docLoading">
+                            <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                            </svg>
+                        </template>
+                        <svg x-show="!docLoading" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <span x-text="docLoading ? 'Generating PDF...' : 'Generate PDF Guide'"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading Message -->
+            <div x-show="docLoading" class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-sm text-brand-700">
+                <div class="flex items-center gap-2">
+                    <svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    Generating your <span x-text="docPages"></span>-page document. This may take a minute or two...
+                </div>
+            </div>
+
+            <!-- Error -->
+            <div x-show="docError" x-cloak class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
+                <span x-text="docError"></span>
+            </div>
+
+            <!-- Generated Document -->
+            <div x-show="generatedDoc" x-cloak class="bg-green-50 border border-green-200 rounded-xl p-5">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center">
+                        <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-green-900" x-text="generatedDoc?.title || 'Document Ready'"></h4>
+                        <p class="text-xs text-green-700">
+                            <span x-text="generatedDoc?.num_pages || docPages"></span> pages
+                            <span x-show="generatedDoc?.file_size"> &middot; <span x-text="Math.round((generatedDoc?.file_size || 0) / 1024)"></span> KB</span>
+                        </p>
+                    </div>
+                </div>
+                <a :href="'/api/documents/' + generatedDoc?.id + '/download'"
+                   class="btn-primary inline-flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    Download PDF
+                </a>
+                <a href="/documents" class="btn-ghost inline-flex items-center gap-1 ml-2 text-sm">
+                    View all documents
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    <div x-show="posts.length === 0 && !loading" class="text-center py-16">
+        <div class="w-20 h-20 bg-surface-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <svg class="w-10 h-10 text-surface-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+        </div>
+        <h3 class="text-lg font-semibold text-surface-600 mb-1">Ready to create</h3>
+        <p class="text-surface-400">Enter a topic above and hit generate</p>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function generateApp() {
+    return {
+        topic: new URLSearchParams(window.location.search).get('topic') || '',
+        template: 'Surprise me',
+        pillar: '',
+        mood: 'Balanced',
+        spiceLevel: 3,
+        loading: false,
+        error: '',
+        posts: [],
+        moods: ['Fired up', 'Reflective', 'Playful', 'Controversial', 'Balanced'],
+        spiceLabels: ['Safe & Professional', 'Mildly Provocative', 'Balanced', 'Spicy Takes', 'Full Controversial'],
+        docLoading: false,
+        docError: '',
+        docAudience: 'Business leaders and professionals',
+        docPages: 10,
+        generatedDoc: null,
+
+        init() {},
+
+        async generate() {
+            if (!this.topic.trim()) return;
+            this.loading = true;
+            this.error = '';
+            this.posts = [];
+
+            try {
+                const res = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        topic: this.topic,
+                        template: this.template,
+                        pillar: this.pillar,
+                        spice_level: this.spiceLevel,
+                        mood: this.mood
+                    })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    this.error = data.error;
+                } else {
+                    this.posts = data.posts || [];
+                }
+            } catch (e) {
+                this.error = 'Failed to generate posts. Check your API key in Settings.';
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async markPosted(postId, index) {
+            await apiCall(`/api/post/${postId}/status`, 'POST', { status: 'posted' });
+            this.posts[index].status = 'posted';
+            showToast('Marked as posted!');
+        },
+
+        async saveEdit(postId, content) {
+            await apiCall(`/api/post/${postId}/content`, 'POST', { content });
+            showToast('Post updated!');
+        },
+
+        async generateDocument() {
+            this.docLoading = true;
+            this.docError = '';
+            this.generatedDoc = null;
+
+            try {
+                const res = await fetch('/api/documents/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        topic: this.topic,
+                        target_audience: this.docAudience,
+                        num_pages: parseInt(this.docPages)
+                    })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    this.docError = data.error;
+                } else {
+                    this.generatedDoc = data.document;
+                    showToast('PDF generated successfully!');
+                }
+            } catch (e) {
+                this.docError = 'Failed to generate document. Please try again.';
+            } finally {
+                this.docLoading = false;
+            }
+        }
+    };
+}
+</script>
+{% endblock %}

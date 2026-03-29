@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics — PostGen{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block page_subtitle %}Track what's working and what's not{% endblock %}
+
+{% block header_actions %}
+<div class="flex gap-2">
+    <a href="/analytics?days=7" class="btn-ghost text-sm {% if days == 7 %}bg-brand-50 text-brand-700{% endif %}">7 days</a>
+    <a href="/analytics?days=30" class="btn-ghost text-sm {% if days == 30 %}bg-brand-50 text-brand-700{% endif %}">30 days</a>
+    <a href="/analytics?days=90" class="btn-ghost text-sm {% if days == 90 %}bg-brand-50 text-brand-700{% endif %}">90 days</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- AI Insights -->
+{% if insights %}
+<div class="card p-6 mb-6 bg-gradient-to-r from-brand-50 to-indigo-50 border-brand-200">
+    <h3 class="font-bold text-brand-900 mb-3 flex items-center gap-2">
+        <svg class="w-5 h-5 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+        </svg>
+        System Insights
+    </h3>
+    <div class="space-y-2">
+        {% for insight in insights %}
+        <div class="flex items-start gap-2">
+            <span class="text-brand-400 mt-0.5">&#8226;</span>
+            <span class="text-sm text-brand-800">{{ insight.insight_key }}: avg engagement {{ insight.avg_engagement|round(1) }} ({{ insight.sample_size }} posts)</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Charts Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Engagement Over Time -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-4">Engagement Over Time</h3>
+        <div class="relative h-64">
+            <canvas id="engagementChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Template Performance -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-4">Template Performance</h3>
+        <div class="relative h-64">
+            <canvas id="templateChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Pillar Performance -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-4">Content Pillar Performance</h3>
+        <div class="relative h-64">
+            <canvas id="pillarChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Hook Performance -->
+    <div class="card p-6">
+        <h3 class="font-bold text-surface-900 mb-4">Hook Type Performance</h3>
+        <div class="relative h-64">
+            <canvas id="hookChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Time Heatmap -->
+<div class="card p-6">
+    <h3 class="font-bold text-surface-900 mb-4">Best Posting Times</h3>
+    <div id="timeHeatmap" class="grid grid-cols-8 gap-2 text-xs">
+        <!-- Header -->
+        <div class="font-medium text-surface-500"></div>
+        <div class="font-medium text-surface-500 text-center">Mon</div>
+        <div class="font-medium text-surface-500 text-center">Tue</div>
+        <div class="font-medium text-surface-500 text-center">Wed</div>
+        <div class="font-medium text-surface-500 text-center">Thu</div>
+        <div class="font-medium text-surface-500 text-center">Fri</div>
+        <div class="font-medium text-surface-500 text-center">Sat</div>
+        <div class="font-medium text-surface-500 text-center">Sun</div>
+    </div>
+    <p class="text-xs text-surface-400 mt-3">Based on your feedback data. Post more to get better insights.</p>
+</div>
+
+<!-- Empty State -->
+{% if not insights %}
+<div class="text-center py-12">
+    <div class="w-20 h-20 bg-surface-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <svg class="w-10 h-10 text-surface-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+    </div>
+    <h3 class="text-lg font-semibold text-surface-600 mb-1">No analytics data yet</h3>
+    <p class="text-surface-400">Start posting and submitting feedback to see your performance trends here.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const engagementData = {{ engagement_data|safe }};
+const templatePerf = {{ template_perf|safe }};
+const pillarPerf = {{ pillar_perf|safe }};
+const hookPerf = {{ hook_perf|safe }};
+const timePerf = {{ time_perf|safe }};
+
+const chartColors = {
+    blue: 'rgb(59, 130, 246)',
+    blueLight: 'rgba(59, 130, 246, 0.1)',
+    green: 'rgb(16, 185, 129)',
+    greenLight: 'rgba(16, 185, 129, 0.1)',
+    orange: 'rgb(245, 158, 11)',
+    orangeLight: 'rgba(245, 158, 11, 0.1)',
+    purple: 'rgb(139, 92, 246)',
+    purpleLight: 'rgba(139, 92, 246, 0.1)',
+    red: 'rgb(239, 68, 68)',
+};
+
+const defaultOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: { labels: { font: { family: 'Inter', size: 12 }, usePointStyle: true } }
+    },
+    scales: {
+        x: { grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } },
+        y: { grid: { color: '#f1f5f9' }, ticks: { font: { family: 'Inter', size: 11 } } }
+    }
+};
+
+// Engagement Over Time
+if (engagementData.length > 0) {
+    new Chart(document.getElementById('engagementChart'), {
+        type: 'line',
+        data: {
+            labels: engagementData.map(d => d.post_date),
+            datasets: [
+                { label: 'Likes', data: engagementData.map(d => d.avg_likes), borderColor: chartColors.blue, backgroundColor: chartColors.blueLight, fill: true, tension: 0.4 },
+                { label: 'Comments', data: engagementData.map(d => d.avg_comments), borderColor: chartColors.green, backgroundColor: chartColors.greenLight, fill: true, tension: 0.4 },
+                { label: 'Shares', data: engagementData.map(d => d.avg_shares), borderColor: chartColors.orange, backgroundColor: chartColors.orangeLight, fill: true, tension: 0.4 },
+            ]
+        },
+        options: defaultOptions
+    });
+}
+
+// Template Performance
+if (templatePerf.length > 0) {
+    new Chart(document.getElementById('templateChart'), {
+        type: 'bar',
+        data: {
+            labels: templatePerf.map(d => d.template_used ? d.template_used.substring(0, 20) : 'N/A'),
+            datasets: [{
+                label: 'Avg Engagement',
+                data: templatePerf.map(d => d.avg_engagement),
+                backgroundColor: templatePerf.map((_, i) => [chartColors.blue, chartColors.green, chartColors.orange, chartColors.purple, chartColors.red][i % 5]),
+                borderRadius: 8,
+            }]
+        },
+        options: { ...defaultOptions, plugins: { ...defaultOptions.plugins, legend: { display: false } } }
+    });
+}
+
+// Pillar Performance
+if (pillarPerf.length > 0) {
+    new Chart(document.getElementById('pillarChart'), {
+        type: 'doughnut',
+        data: {
+            labels: pillarPerf.map(d => d.topic_pillar || 'N/A'),
+            datasets: [{
+                data: pillarPerf.map(d => d.avg_engagement),
+                backgroundColor: [chartColors.blue, chartColors.green, chartColors.orange, chartColors.purple],
+                borderWidth: 0,
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 12 }, usePointStyle: true, padding: 16 } } } }
+    });
+}
+
+// Hook Performance
+if (hookPerf.length > 0) {
+    new Chart(document.getElementById('hookChart'), {
+        type: 'bar',
+        data: {
+            labels: hookPerf.map(d => d.hook_type || 'N/A'),
+            datasets: [{
+                label: 'Avg Engagement',
+                data: hookPerf.map(d => d.avg_engagement),
+                backgroundColor: chartColors.purple,
+                borderRadius: 8,
+            }]
+        },
+        options: { ...defaultOptions, indexAxis: 'y', plugins: { ...defaultOptions.plugins, legend: { display: false } } }
+    });
+}
+</script>
+{% endblock %}
